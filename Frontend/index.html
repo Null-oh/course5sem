@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Микросервисы - Тестирование</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Тестирование микросервисов</h1>
+    
+    <div>
+        <h2>Выберите сервис:</h2>
+        <button onclick="window.location.href='users.html'">User Service</button>
+        <button onclick="window.location.href='calls.html'">Call Service</button>
+        <button onclick="window.location.href='tariffs.html'">Tariff Service</button>
+    </div>
+    
+    <div>
+        <h2>Статус сервисов:</h2>
+        <div id="status">
+            <p>Проверка статуса...</p>
+        </div>
+    </div>
+    
+    <script>
+        async function checkServices() {
+            const statusDiv = document.getElementById('status');
+            const services = [
+                { 
+                    name: 'UserService', 
+                    url: 'http://127.0.0.1:5001/api/user/health'
+                },
+                { 
+                    name: 'CallService', 
+                    url: 'http://127.0.0.1:5004/api/call/all'
+                },
+                { 
+                    name: 'TariffService', 
+                    url: 'http://127.0.0.1:5003/api/tariff/all'
+                }
+            ];
+            
+            let statusHtml = '';
+            
+            for (const service of services) {
+                try {
+                    await fetch(service.url);
+                    statusHtml += `<p>${service.name} - работает</p>`;
+                } catch (error) {
+                    statusHtml += `<p>${service.name} - недоступен</p>`;
+                }
+            }
+            
+            statusDiv.innerHTML = statusHtml;
+        }
+        
+        checkServices();
+    </script>
+</body>
+</html>

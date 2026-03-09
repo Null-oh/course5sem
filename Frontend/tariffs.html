@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tariff Service</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Tariff Service</h1>
+    <button onclick="window.location.href='index.html'">← На главную</button>
+    
+    <div>
+        <h2>Создать тариф</h2>
+        <div>
+            <input type="text" id="tariffName" placeholder="Название тарифа">
+            <input type="number" id="tariffMinutes" placeholder="Минуты" value="100">
+            <input type="number" id="tariffMessages" placeholder="Сообщения" value="50">
+            <input type="number" id="tariffInternet" placeholder="Интернет (GB)" step="0.1" value="5.0">
+            <button onclick="addTariff()">Создать тариф</button>
+        </div>
+        <div id="addTariffResult"></div>
+    </div>
+    
+    <div>
+        <h2>Все тарифы</h2>
+        <button onclick="getAllTariffs()">Обновить список</button>
+        <div id="allTariffsResult"></div>
+    </div>
+    
+    <div>
+        <h2>Обновить тариф пользователя</h2>
+        <div>
+            <input type="text" id="userPhoneForTariff" placeholder="Телефон пользователя">
+            <input type="text" id="newTariffName" placeholder="Новый тариф">
+            <button onclick="updateUserTariff()">Обновить тариф</button>
+        </div>
+        <div id="updateTariffResult"></div>
+    </div>
+    
+    <script src="api.js"></script>
+    <script>
+        function displayError(displayElement, result) {
+            if (!result) {
+                displayElement.innerHTML = '<pre style="color:red">Сервер недоступен</pre>';
+                return;
+            }
+            
+            if (result.data) {
+                if (result.data.errors) {
+                    let errors = [];
+                    for (let field in result.data.errors) {
+                        errors.push(`${field}: ${result.data.errors[field].join(', ')}`);
+                    }
+                    displayElement.innerHTML = `<pre style="color:red"> ${errors.join('; ')}</pre>`;
+                } else if (result.data.title) {
+                    displayElement.innerHTML = `<pre style="color:red"> ${result.data.title}</pre>`;
+                } else if (result.data.error) {
+                    displayElement.innerHTML = `<pre style="color:red"> ${result.data.error}</pre>`;
+                } else {
+                    displayElement.innerHTML = `<pre style="color:red"> ${JSON.stringify(result.data)}</pre>`;
+                }
+            } else if (result.error) {
+                displayElement.innerHTML = `<pre style="color:red"> ${result.error}</pre>`;
+            } else {
+                displayElement.innerHTML = `<pre style="color:red"> Неизвестная ошибка</pre>`;
+            }
+        }
+
+        async function addTariff() {
+            const name = document.getElementById('tariffName').value.trim();
+            const minutes = parseInt(document.getElementById('tariffMinutes').value);
+            const messages = parseInt(document.getElementById('tariffMessages').value);
+            const internet = parseFloat(document.getElementById('tariffInternet').value);
+            
+            if (!name) {
+                document.getElementById('addTariffResult').innerHTML = '<pre style="color:red"> Введите название тарифа</pre>';
+                return;
+            }
+            
+            const result = await apiRequest('/tariff/add', 'POST', {
+                name: name,
+                minutes: isNaN(minutes) ? 0 : minutes,
+                messages: isNaN(messages) ? 0 : messages,
+                internet: isNaN(internet) ? 0 : internet
+            });
+            
+            const display = document.getElementById('addTariffResult');
+            if (result && result.ok) {
+                display.innerHTML = `<pre style="color:green"> Тариф "${name}" успешно создан!</pre>`;
+                getAllTariffs();
+                document.getElementById('tariffName').value = '';
+            } else {
+                displayError(display, result);
+            }
+        }
+        
+        async function getAllTariffs() {
+            const result = await apiRequest('/tariff/all', 'GET');
+            const display = document.getElementById('allTariffsResult');
+            
+            if (result && result.ok) {
+                if (result.data && result.data.length > 0) {
+                    let html = '<h3>Список тарифов:</h3>';
+                    result.data.forEach(tariff => {
+                        html += `<div style="border:1px solid #ccc; padding:10px; margin:5px; border-radius:5px;">
+                            <strong>${tariff.name}</strong> (ID: ${tariff.uid})<br>
+                            Минуты: ${tariff.minutes === -1 ? '∞' : tariff.minutes}<br>
+                            Сообщения: ${tariff.messages === -1 ? '∞' : tariff.messages}<br>
+                            Интернет: ${tariff.internet} GB
+                        </div>`;
+                    });
+                    display.innerHTML = html;
+                } else {
+                    display.innerHTML = '<pre>Нет тарифов</pre>';
+                }
+            } else {
+                displayError(display, result);
+            }
+        }
+        
+        async function getTariffInfo() {
+            const tariffName = document.getElementById('searchTariffName').value.trim();
+            
+            if (!tariffName) {
+                document.getElementById('tariffInfoResult').innerHTML = '<pre style="color:red"> Введите ID тарифа</pre>';
+                return;
+            }
+            
+            const result = await apiRequest(`/tariff/${tariffName}`, 'GET');
+            const display = document.getElementById('tariffInfoResult');
+            
+            if (result && result.ok) {
+                display.innerHTML = `<pre>${formatJson(result.data)}</pre>`;
+            } else if (result && result.status === 404) {
+                display.innerHTML = '<pre style="color:red"> Тариф не найден</pre>';
+            } else {
+                displayError(display, result);
+            }
+        }
+        
+        async function updateUserTariff() {
+            const userPhone = document.getElementById('userPhoneForTariff').value.trim();
+            const tariffName = document.getElementById('newTariffName').value.trim();
+            
+            if (!userPhone || !tariffName) {
+                document.getElementById('updateTariffResult').innerHTML = '<pre style="color:red"> Заполните все поля</pre>';
+                return;
+            }
+            
+            console.log('Отправляю запрос:', {
+                url: '/tariff/users/update',
+                data: { userPhone: userPhone, tariffName: tariffName }
+            });
+
+            const result = await apiRequest('/tariff/users/update', 'POST', {
+                userPhone: userPhone,
+                tariffName: tariffName
+            });
+            
+            const display = document.getElementById('updateTariffResult');
+            if (result && result.ok) {
+                display.innerHTML = '<pre style="color:green"> Запрос на обновление отправлен</pre>';
+                document.getElementById('userPhoneForTariff').value = '';
+                document.getElementById('newTariffName').value = '';
+            } else {
+                displayError(display, result);
+            }
+        }
+        
+        getAllTariffs();
+    </script>
+</body>
+</html>

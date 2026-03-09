@@ -1,0 +1,6 @@
+@TariffService_HostAddress = http://localhost:5163
+
+GET {{TariffService_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

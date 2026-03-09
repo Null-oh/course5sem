@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>User Service</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>User Service</h1>
+    <button onclick="window.location.href='index.html'">← На главную</button>
+    
+    <div>
+        <h2>Регистрация</h2>
+        <div>
+            <input type="text" id="regName" placeholder="Имя">
+            <input type="text" id="regPhone" placeholder="Номер телефона">
+            <input type="password" id="regPassword" placeholder="Пароль">
+            <button onclick="register()">Зарегистрироваться</button>
+        </div>
+        <div id="registerResult"></div>
+    </div>
+    
+    <div>
+        <h2>Вход</h2>
+        <div>
+            <input type="text" id="loginPhone" placeholder="Номер телефона">
+            <input type="password" id="loginPassword" placeholder="Пароль">
+            <button onclick="login()">Войти</button>
+        </div>
+        <div id="loginResult"></div>
+    </div>
+    
+    <div>
+        <h2>Информация о пользователе</h2>
+        <div>
+            <input type="text" id="userPhone" placeholder="Телефон пользователя">
+            <button onclick="getUserInfo()">Получить информацию</button>
+        </div>
+        <div id="userInfoResult"></div>
+    </div>
+    
+    <div>
+        <h2>Текущий пользователь</h2>
+        <button onclick="getCurrentUser()">Получить мои данные</button>
+        <button onclick="logout()">Выйти</button>
+        <div id="currentUserResult"></div>
+    </div>
+
+    <div>
+        <h2>Все пользователи</h2>
+        <button onclick="getAllUsers()">Показасть всех пользователей</button>
+        <div id="allUsersResult"></div>
+    </div>
+    
+    
+    <script src="api.js"></script>
+    <script>
+        function displayError(displayElement, result) {
+            if (!result) {
+                displayElement.innerHTML = '<pre style="color:red"> Сервер недоступен</pre>';
+                return;
+            }
+            
+            if (result.data) {
+                if (result.data.errors) {
+                    let errors = [];
+                    for (let field in result.data.errors) {
+                        errors.push(`${field}: ${result.data.errors[field].join(', ')}`);
+                    }
+                    displayElement.innerHTML = `<pre style="color:red"> ${errors.join('; ')}</pre>`;
+                } else if (result.data.title) {
+                    displayElement.innerHTML = `<pre style="color:red"> ${result.data.title}</pre>`;
+                } else if (result.data.error) {
+                    displayElement.innerHTML = `<pre style="color:red"> ${result.data.error}</pre>`;
+                } else {
+                    displayElement.innerHTML = `<pre style="color:red"> ${JSON.stringify(result.data)}</pre>`;
+                }
+            } else if (result.error) {
+                displayElement.innerHTML = `<pre style="color:red"> ${result.error}</pre>`;
+            } else {
+                displayElement.innerHTML = `<pre style="color:red"> Неизвестная ошибка</pre>`;
+            }
+        }
+
+        async function register() {
+            const name = document.getElementById('regName').value;
+            const phone = document.getElementById('regPhone').value;
+            const password = document.getElementById('regPassword').value;
+            
+            if (!name || !phone || !password) {
+                document.getElementById('registerResult').innerHTML = '<pre style="color:red"> Заполните все поля</pre>';
+                return;
+            }
+            
+            const result = await apiRequest('/user/register', 'POST', {
+                name: name,
+                phoneNumber: phone,
+                password: password
+            });
+            
+            const display = document.getElementById('registerResult');
+            if (result && result.ok) {
+                display.innerHTML = `<pre style="color:green">Успешно!</pre>`;
+                setAuthToken(result.data.token);
+                document.getElementById('regName').value = '';
+                document.getElementById('regPhone').value = '';
+                document.getElementById('regPassword').value = '';
+            } else {
+                displayError(display, result);
+                console.error('Детали ошибки:', result);
+            }
+        }
+        
+        // Вход
+        async function login() {
+            const phone = document.getElementById('loginPhone').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!phone || !password) {
+                document.getElementById('loginResult').innerHTML = '<pre style="color:red"> Заполните все поля</pre>';
+                return;
+            }
+            
+            const result = await apiRequest('/user/login', 'POST', {
+                phoneNumber: phone,
+                password: password
+            });
+            
+            const display = document.getElementById('loginResult');
+            if (result && result.ok) {
+                display.innerHTML = `<pre style="color:green">Успешный вход!</pre>`;
+                setAuthToken(result.data.token);
+                document.getElementById('loginPhone').value = '';
+                document.getElementById('loginPassword').value = '';
+            } else {
+                displayError(display, result);
+                console.error('Детали ошибки:', result);
+            }
+        }
+        
+        async function getUserInfo() {
+            const phone = document.getElementById('userPhone').value.trim();
+            if (!phone) {
+                document.getElementById('userInfoResult').innerHTML = '<pre style="color:red"> Введите номер телефона</pre>';
+                return;
+            }
+            const result = await apiRequest(`/user/${phone}`, 'GET');
+            const display = document.getElementById('userInfoResult');
+            if (result && result.ok) {
+                display.innerHTML = `<pre>${formatJson(result.data)}</pre>`;
+            } else if (result && result.status === 404) {
+                display.innerHTML = '<pre style="color:red"> Пользователь не найден</pre>';
+            } else {
+                display.innerHTML = `<pre style="color:red"> Ошибка: ${result?.data?.title || 'Неизвестная ошибка'}</pre>`;
+            }
+        }
+        
+        async function getCurrentUser() {
+            if (!isAuthenticated()) {
+                alert('Сначала войдите в систему');
+                return;
+            }
+            
+            const result = await apiRequest('/user/me', 'GET');
+            const display = document.getElementById('currentUserResult');
+            
+            if (result && result.ok) {
+                display.innerHTML = `<pre>${formatJson(result.data)}</pre>`;
+            } else {
+                displayError(display, result);
+            }
+        }
+
+        async function getAllUsers() {
+            if (!isAuthenticated()) {
+                alert('Сначала войдите в систему');
+            return;
+            }
+    
+            const result = await apiRequest('/user/all', 'GET');
+            const display = document.getElementById('allUsersResult');
+            display.innerHTML = `<pre>${formatJson(result ? result.data : 'Ошибка')}</pre>`;
+        }
+
+
+        
+        function logout() {
+            setAuthToken('');
+            document.getElementById('currentUserResult').innerHTML = '<p>Вы вышли</p>';
+            document.getElementById('registerResult').innerHTML = '';
+            document.getElementById('loginResult').innerHTML = '';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Call Service</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Call Service</h1>
+    <button onclick="window.location.href='index.html'">← На главную</button>
+    
+    <div>
+        <h2>Создать звонок</h2>
+        <div>
+            <input type="text" id="caller" placeholder="Звонящий">
+            <input type="text" id="receiver" placeholder="Получатель">
+            <input type="number" id="duration" placeholder="Длительность (сек)" value="60">
+            <button onclick="makeCall()">Создать звонок</button>
+        </div>
+        <div id="makeCallResult"></div>
+    </div>
+    
+    <div>
+        <h2>Получить все звонки</h2>
+        <button onclick="getAllCalls()">Загрузить все звонки</button>
+        <div id="allCallsResult"></div>
+    </div>
+    
+    <div>
+        <h2>Поиск звонков</h2>
+        <div>
+            <input type="text" id="searchUid" placeholder="UID звонка">
+            <input type="text" id="searchCaller" placeholder="Звонящий">
+            <input type="text" id="searchReceiver" placeholder="Получатель">
+            <input type="number" id="searchDuration" placeholder="Минимальная длительность">
+            <button onclick="searchCalls()">Найти</button>
+        </div>
+        <div id="searchResult"></div>
+    </div>
+    
+    <script src="api.js"></script>
+    <script>
+        async function makeCall() {
+            const caller = document.getElementById('caller').value;
+            const receiver = document.getElementById('receiver').value;
+            const duration = parseInt(document.getElementById('duration').value);
+            
+            const result = await apiRequest('/call/make', 'POST', {
+                caller: caller,
+                reciever: receiver,
+                duration: duration
+            });
+            
+            const display = document.getElementById('makeCallResult');
+            display.innerHTML = `<pre>${formatJson(result ? result.data : 'Ошибка')}</pre>`;
+            
+            if (result && result.ok) {
+                document.getElementById('caller').value = '';
+                document.getElementById('receiver').value = '';
+            }
+        }
+        
+        async function getAllCalls() {
+            const result = await apiRequest('/call/all', 'GET');
+            const display = document.getElementById('allCallsResult');
+            display.innerHTML = `<pre>${formatJson(result ? result.data : 'Ошибка')}</pre>`;
+        }
+        
+        async function searchCalls() {
+            const uid = document.getElementById('searchUid').value;
+            const caller = document.getElementById('searchCaller').value;
+            const receiver = document.getElementById('searchReceiver').value;
+            const duration = document.getElementById('searchDuration').value;
+            
+            let url = '/call/all';
+            const params = [];
+            
+            if (uid) params.push(`uid=${encodeURIComponent(uid)}`);
+            if (caller) params.push(`caller=${encodeURIComponent(caller)}`);
+            if (receiver) params.push(`receiver=${encodeURIComponent(receiver)}`);
+            if (duration) params.push(`duration=${encodeURIComponent(duration)}`);
+            
+            if (params.length > 0) {
+                url += '?' + params.join('&');
+            }
+            
+            const result = await apiRequest(url, 'GET');
+            const display = document.getElementById('searchResult');
+            
+            if (result && result.ok) {
+                if (result.data && result.data.length > 0) {
+                    display.innerHTML = `<pre>${formatJson(result.data)}</pre>`;
+                } else {
+                    display.innerHTML = '<pre>Звонки не найдены</pre>';
+                }
+            } else {
+                display.innerHTML = '<pre style="color:red">Ошибка при поиске</pre>';
+            }
+        }
+
+        getAllCalls();
+    </script>
+</body>
+</html>
